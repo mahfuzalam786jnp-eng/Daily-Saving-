@@ -1,0 +1,293 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Daily Saving user profile and preferences linked to verified identity.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "fullName": { "type": "string", "description": "Display name" },
+        "phoneNumber": { "type": "string", "description": "Verified Indian +91 mobile number" },
+        "phoneVerified": { "type": "boolean", "description": "Whether mobile number is OTP verified" },
+        "email": { "type": "string", "description": "Optional authenticated email" },
+        "upiHandlePreview": { "type": "string", "description": "Integration-ready UPI VPA preview" },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "RESTRICTED"] },
+        "language": { "type": "string", "enum": ["en", "hi"] },
+        "notificationsEnabled": { "type": "boolean" },
+        "biometricLockEnabled": { "type": "boolean" },
+        "referralCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "phoneVerified",
+        "upiHandlePreview",
+        "accountStatus",
+        "language",
+        "notificationsEnabled",
+        "biometricLockEnabled",
+        "referralCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DemoWallet": {
+      "title": "DemoWallet",
+      "description": "Sandbox demo wallet state clearly marked non-monetary until RBI PPI authorization.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "demoBalance": { "type": "number" },
+        "dailyDemoLimit": { "type": "number" },
+        "monthlyDemoLimit": { "type": "number" },
+        "totalDemoAdded": { "type": "number" },
+        "totalDemoSpent": { "type": "number" },
+        "walletFrozen": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "demoBalance",
+        "dailyDemoLimit",
+        "monthlyDemoLimit",
+        "totalDemoAdded",
+        "totalDemoSpent",
+        "walletFrozen",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DemoLedgerTx": {
+      "title": "DemoLedgerTx",
+      "description": "Audit-backed demo wallet or personal savings ledger entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["DEMO_TOPUP", "SAVING_TRANSFER", "DEMO_REQUEST", "REFUND_TRACKER"] },
+        "amount": { "type": "number" },
+        "direction": { "type": "string", "enum": ["CREDIT", "DEBIT"] },
+        "status": { "type": "string", "enum": ["DEMO_COMPLETED", "PENDING_PARTNER", "REFUND_INITIATED", "REFUNDED"] },
+        "referenceCode": { "type": "string" },
+        "counterparty": { "type": "string" },
+        "mode": { "type": "string", "enum": ["DEMO_WALLET", "SAVING_VAULT"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "category",
+        "amount",
+        "direction",
+        "status",
+        "referenceCode",
+        "counterparty",
+        "mode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavingPlan": {
+      "title": "SavingPlan",
+      "description": "Personal daily, weekly, monthly, or custom saving goal tracker.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "frequency": { "type": "string", "enum": ["DAILY", "WEEKLY", "MONTHLY", "CUSTOM"] },
+        "category": { "type": "string", "enum": ["EMERGENCY", "EDUCATION", "TRAVEL", "GADGET", "FESTIVAL", "GENERAL"] },
+        "installmentAmount": { "type": "number" },
+        "targetAmount": { "type": "number" },
+        "savedAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED", "COMPLETED"] },
+        "autoReminder": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "frequency",
+        "category",
+        "installmentAmount",
+        "targetAmount",
+        "savedAmount",
+        "status",
+        "autoReminder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavingEntry": {
+      "title": "SavingEntry",
+      "description": "Individual contribution logged toward a personal saving goal.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "planId": { "type": "string" },
+        "planTitle": { "type": "string" },
+        "amount": { "type": "number" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "planId", "planTitle", "amount", "note", "createdAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "User alerts including goal completion and security notices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["GOAL", "SECURITY", "OFFER", "SYSTEM"] },
+        "readFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "type", "readFlag", "createdAt", "updatedAt"]
+    },
+    "ComplaintTicket": {
+      "title": "ComplaintTicket",
+      "description": "User support dispute or complaint ticket.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userPhone": { "type": "string" },
+        "category": { "type": "string", "enum": ["WALLET_DEMO", "SAVINGS_PLAN", "UPI_INQUIRY", "ACCOUNT_SECURITY", "OTHER"] },
+        "subject": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_REVIEW", "RESOLVED"] },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userPhone", "category", "subject", "description", "status", "createdAt", "updatedAt"]
+    },
+    "CashbackOffer": {
+      "title": "CashbackOffer",
+      "description": "Admin-managed promotional coupon and offer.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "couponCode": { "type": "string" },
+        "cashbackText": { "type": "string" },
+        "minAmount": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subtitle", "couponCode", "cashbackText", "minAmount", "active", "createdAt", "updatedAt"]
+    },
+    "PlatformAnnouncement": {
+      "title": "PlatformAnnouncement",
+      "description": "Admin-managed broadcast notification banner.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "severity": { "type": "string", "enum": ["INFO", "WARNING", "PROMO"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "severity", "active", "createdAt", "updatedAt"]
+    },
+    "SavingTemplate": {
+      "title": "SavingTemplate",
+      "description": "Admin-curated saving plan template.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "frequency": { "type": "string", "enum": ["DAILY", "WEEKLY", "MONTHLY"] },
+        "suggestedInstallment": { "type": "number" },
+        "suggestedTarget": { "type": "number" },
+        "category": { "type": "string", "enum": ["EMERGENCY", "EDUCATION", "TRAVEL", "GADGET", "FESTIVAL", "GENERAL"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "frequency", "suggestedInstallment", "suggestedTarget", "category", "active", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed administrator role record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "role": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin action audit trail.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "targetPath": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "targetPath", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated user profile document."
+    },
+    "/users/{userId}/wallet/{walletId}": {
+      "schema": { "$ref": "#/entities/DemoWallet" },
+      "description": "Owner-isolated sandbox demo wallet document (main)."
+    },
+    "/users/{userId}/saving_plans/{planId}": {
+      "schema": { "$ref": "#/entities/SavingPlan" },
+      "description": "Owner-isolated personal saving goal plans."
+    },
+    "/users/{userId}/saving_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/SavingEntry" },
+      "description": "Owner-isolated saving contribution history."
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Owner-isolated notifications."
+    },
+    "/demo_ledger/{txId}": {
+      "schema": { "$ref": "#/entities/DemoLedgerTx" },
+      "description": "User-owned and admin-monitored demo wallet & savings ledger."
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/ComplaintTicket" },
+      "description": "User-submitted disputes and admin resolution queue."
+    },
+    "/offers/{offerId}": {
+      "schema": { "$ref": "#/entities/CashbackOffer" },
+      "description": "Promotional cashback offers and coupons."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/PlatformAnnouncement" },
+      "description": "System notices and announcements."
+    },
+    "/saving_templates/{templateId}": {
+      "schema": { "$ref": "#/entities/SavingTemplate" },
+      "description": "Featured daily/weekly/monthly saving templates."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized admin role registry."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable administrative audit logs."
+    }
+  }
+}

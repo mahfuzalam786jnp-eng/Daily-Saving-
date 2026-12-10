@@ -1,0 +1,6 @@
+{
+  "name": "Daily Saving",
+  "description": "Blue & White fintech app for daily savings plans, demo wallet, integration-ready UPI and bill payments, financial services education, and admin operations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

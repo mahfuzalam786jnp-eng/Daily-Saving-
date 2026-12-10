@@ -1,0 +1,448 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('email_verified' in request.auth.token &&
+         'email' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         request.auth.token.email == 'mahfuzalam786jnp@gmail.com')
+      );
+    }
+
+    // 3. Entity Validators
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 20)) &&
+             data.phoneVerified is bool &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.upiHandlePreview is string && data.upiHandlePreview.size() <= 64 &&
+             data.accountStatus in ['ACTIVE', 'SUSPENDED', 'RESTRICTED'] &&
+             data.language in ['en', 'hi'] &&
+             data.notificationsEnabled is bool &&
+             data.biometricLockEnabled is bool &&
+             data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 24 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWallet(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.demoBalance is number && data.demoBalance >= 0 && data.demoBalance <= 1000000 &&
+             data.dailyDemoLimit is number && data.dailyDemoLimit >= 100 && data.dailyDemoLimit <= 200000 &&
+             data.monthlyDemoLimit is number && data.monthlyDemoLimit >= 1000 && data.monthlyDemoLimit <= 1000000 &&
+             data.totalDemoAdded is number && data.totalDemoAdded >= 0 && data.totalDemoAdded <= 10000000 &&
+             data.totalDemoSpent is number && data.totalDemoSpent >= 0 && data.totalDemoSpent <= 10000000 &&
+             data.walletFrozen is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSavingPlan(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.frequency in ['DAILY', 'WEEKLY', 'MONTHLY', 'CUSTOM'] &&
+             data.category in ['EMERGENCY', 'EDUCATION', 'TRAVEL', 'GADGET', 'FESTIVAL', 'GENERAL'] &&
+             data.installmentAmount is number && data.installmentAmount > 0 && data.installmentAmount <= 500000 &&
+             data.targetAmount is number && data.targetAmount > 0 && data.targetAmount <= 10000000 &&
+             data.savedAmount is number && data.savedAmount >= 0 && data.savedAmount <= 10000000 &&
+             data.status in ['ACTIVE', 'PAUSED', 'COMPLETED'] &&
+             data.autoReminder is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSavingEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.planId is string && isValidId(data.planId) &&
+             data.planTitle is string && data.planTitle.size() >= 1 && data.planTitle.size() <= 80 &&
+             data.amount is number && data.amount > 0 && data.amount <= 500000 &&
+             data.note is string && data.note.size() <= 160 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidNotification(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 300 &&
+             data.type in ['GOAL', 'SECURITY', 'OFFER', 'SYSTEM'] &&
+             data.readFlag is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDemoLedgerTx(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.category in ['DEMO_TOPUP', 'SAVING_TRANSFER', 'DEMO_REQUEST', 'REFUND_TRACKER'] &&
+             data.amount is number && data.amount > 0 && data.amount <= 1000000 &&
+             data.direction in ['CREDIT', 'DEBIT'] &&
+             data.status in ['DEMO_COMPLETED', 'PENDING_PARTNER', 'REFUND_INITIATED', 'REFUNDED'] &&
+             data.referenceCode is string && data.referenceCode.size() >= 4 && data.referenceCode.size() <= 40 &&
+             data.counterparty is string && data.counterparty.size() >= 1 && data.counterparty.size() <= 80 &&
+             data.mode in ['DEMO_WALLET', 'SAVING_VAULT'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidComplaint(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userPhone is string && data.userPhone.size() <= 24 &&
+             data.category in ['WALLET_DEMO', 'SAVINGS_PLAN', 'UPI_INQUIRY', 'ACCOUNT_SECURITY', 'OTHER'] &&
+             data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 120 &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 800 &&
+             data.status in ['OPEN', 'IN_REVIEW', 'RESOLVED'] &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOffer(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.subtitle is string && data.subtitle.size() >= 2 && data.subtitle.size() <= 160 &&
+             data.couponCode is string && data.couponCode.size() >= 3 && data.couponCode.size() <= 24 &&
+             data.cashbackText is string && data.cashbackText.size() >= 2 && data.cashbackText.size() <= 40 &&
+             data.minAmount is number && data.minAmount >= 0 && data.minAmount <= 100000 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             data.body is string && data.body.size() >= 2 && data.body.size() <= 300 &&
+             data.severity in ['INFO', 'WARNING', 'PROMO'] &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSavingTemplate(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.frequency in ['DAILY', 'WEEKLY', 'MONTHLY'] &&
+             data.suggestedInstallment is number && data.suggestedInstallment > 0 && data.suggestedInstallment <= 100000 &&
+             data.suggestedTarget is number && data.suggestedTarget > 0 && data.suggestedTarget <= 5000000 &&
+             data.category in ['EMERGENCY', 'EDUCATION', 'TRAVEL', 'GADGET', 'FESTIVAL', 'GENERAL'] &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.actorEmail is string && data.actorEmail.size() <= 120 &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+             data.targetPath is string && data.targetPath.size() >= 1 && data.targetPath.size() <= 160 &&
+             data.details is string && data.details.size() <= 400 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // 4. Collection Rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == userId &&
+                       incoming().accountStatus == 'ACTIVE' &&
+                       incoming().keys().hasAll([
+                         'userId', 'fullName', 'phoneVerified', 'upiHandlePreview',
+                         'accountStatus', 'language', 'notificationsEnabled',
+                         'biometricLockEnabled', 'referralCode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'fullName', 'phoneNumber', 'phoneVerified', 'email',
+                         'upiHandlePreview', 'accountStatus', 'language', 'notificationsEnabled',
+                         'biometricLockEnabled', 'referralCode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().referralCode == existing().referralCode &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isOwner(userId) &&
+                          incoming().accountStatus == existing().accountStatus &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'fullName', 'phoneNumber', 'phoneVerified', 'email',
+                            'upiHandlePreview', 'language', 'notificationsEnabled',
+                            'biometricLockEnabled', 'updatedAt'
+                          ])) ||
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+
+      match /wallet/{walletId} {
+        allow get: if isValidId(walletId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) &&
+                         walletId == 'main' &&
+                         incoming().keys().hasAll([
+                           'userId', 'demoBalance', 'dailyDemoLimit', 'monthlyDemoLimit',
+                           'totalDemoAdded', 'totalDemoSpent', 'walletFrozen', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'demoBalance', 'dailyDemoLimit', 'monthlyDemoLimit',
+                           'totalDemoAdded', 'totalDemoSpent', 'walletFrozen', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWallet(incoming(), userId);
+
+        allow update: if (isOwner(userId) || isAdmin()) &&
+                         walletId == 'main' &&
+                         isValidWallet(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'demoBalance', 'dailyDemoLimit', 'monthlyDemoLimit',
+                           'totalDemoAdded', 'totalDemoSpent', 'walletFrozen', 'updatedAt'
+                         ]);
+
+        allow delete: if false;
+      }
+
+      match /saving_plans/{planId} {
+        allow get: if isValidId(planId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'frequency', 'category', 'installmentAmount',
+                           'targetAmount', 'savedAmount', 'status', 'autoReminder', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'frequency', 'category', 'installmentAmount',
+                           'targetAmount', 'savedAmount', 'status', 'autoReminder', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSavingPlan(incoming(), userId);
+
+        allow update: if isSignedIn() && isValidId(planId) &&
+                         isValidSavingPlan(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt && (
+                           isAdmin() ||
+                           (isOwner(userId) &&
+                            existing().status != 'COMPLETED' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'title', 'frequency', 'category', 'installmentAmount',
+                              'targetAmount', 'savedAmount', 'status', 'autoReminder', 'updatedAt'
+                            ]))
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+
+      match /saving_entries/{entryId} {
+        allow get: if isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll(['userId', 'planId', 'planTitle', 'amount', 'note', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'planId', 'planTitle', 'amount', 'note', 'createdAt']) &&
+                         isValidSavingEntry(incoming(), userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/saving_plans/$(incoming().planId));
+
+        allow update, delete: if false;
+      }
+
+      match /notifications/{notifId} {
+        allow get: if isValidId(notifId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if (isOwner(userId) || isAdmin()) &&
+                         isValidId(notifId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'message', 'type', 'readFlag', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'message', 'type', 'readFlag', 'createdAt', 'updatedAt']) &&
+                         isValidNotification(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(notifId) &&
+                         isValidNotification(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readFlag', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(notifId);
+      }
+    }
+
+    match /demo_ledger/{txId} {
+      allow get: if isSignedIn() && isValidId(txId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(txId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'category', 'amount', 'direction',
+                         'status', 'referenceCode', 'counterparty', 'mode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'category', 'amount', 'direction',
+                         'status', 'referenceCode', 'counterparty', 'mode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidDemoLedgerTx(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(txId) &&
+                       isValidDemoLedgerTx(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /complaints/{complaintId} {
+      allow get: if isSignedIn() && isValidId(complaintId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(complaintId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().keys().hasAll([
+                         'userId', 'userPhone', 'category', 'subject',
+                         'description', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'userPhone', 'category', 'subject',
+                         'description', 'status', 'adminNote', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidComplaint(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(complaintId) &&
+                       isValidComplaint(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt'])) ||
+                         (existing().userId == request.auth.uid &&
+                          existing().status == 'OPEN' &&
+                          incoming().status == 'OPEN' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['description', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+    }
+
+    match /offers/{offerId} {
+      allow get: if isSignedIn() && isValidId(offerId);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() &&
+                       isValidId(offerId) &&
+                       incoming().keys().hasAll([
+                         'title', 'subtitle', 'couponCode', 'cashbackText',
+                         'minAmount', 'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'title', 'subtitle', 'couponCode', 'cashbackText',
+                         'minAmount', 'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidOffer(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(offerId) &&
+                       isValidOffer(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'subtitle', 'couponCode', 'cashbackText',
+                         'minAmount', 'active', 'updatedAt'
+                       ]);
+      allow delete: if isAdmin() && isValidId(offerId);
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() &&
+                       isValidId(announcementId) &&
+                       incoming().keys().hasAll(['title', 'body', 'severity', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'body', 'severity', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidAnnouncement(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(announcementId) &&
+                       isValidAnnouncement(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'severity', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    match /saving_templates/{templateId} {
+      allow get: if isSignedIn() && isValidId(templateId);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() &&
+                       isValidId(templateId) &&
+                       incoming().keys().hasAll([
+                         'title', 'frequency', 'suggestedInstallment',
+                         'suggestedTarget', 'category', 'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'title', 'frequency', 'suggestedInstallment',
+                         'suggestedTarget', 'category', 'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidSavingTemplate(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(templateId) &&
+                       isValidSavingTemplate(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'frequency', 'suggestedInstallment',
+                         'suggestedTarget', 'category', 'active', 'updatedAt'
+                       ]);
+      allow delete: if isAdmin() && isValidId(templateId);
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+                       isValidId(logId) &&
+                       incoming().actorUid == request.auth.uid &&
+                       incoming().keys().hasAll(['actorUid', 'actorEmail', 'action', 'targetPath', 'details', 'createdAt']) &&
+                       incoming().keys().hasOnly(['actorUid', 'actorEmail', 'action', 'targetPath', 'details', 'createdAt']) &&
+                       isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}
